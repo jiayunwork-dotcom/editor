@@ -9,6 +9,8 @@ import postcss from 'postcss';
 import * as sass from 'sass-embedded';
 import { defineConfig } from 'vite';
 
+import { cleanDist } from './scripts/clean-dist';
+
 /** @import { BuildOptions } from 'esbuild' */
 /** @import { Plugin } from 'vite' */
 
@@ -454,6 +456,12 @@ const esbuildBundlePlugin = () => {
                 return;
             }
 
+            // this pipeline owns dist entirely (esbuild writes the bundles, copy() brings in the
+            // static assets); start from an empty tree so stale maps or chunks from earlier builds
+            // (including Sentry-enabled runs) can never be delivered with the current output
+            fs.rmSync(path.resolve('dist'), { recursive: true, force: true });
+            fs.mkdirSync(path.resolve('dist'), { recursive: true });
+
             copy(STATIC_ASSETS);
 
             const t0 = performance.now();
@@ -533,6 +541,19 @@ const esbuildBundlePlugin = () => {
                 });
             } else {
                 console.log(`\nBuild completed in ${ts(performance.now() - t0)}`);
+
+                // The delivered dist must be free of source maps (and their gzip/Brotli copies)
+                // and mapping directives. Every esbuild target above was awaited, including the
+                // Sentry plugin's async onEnd upload, so the maps have already served their
+                // purpose when Sentry is configured; with Sentry absent there is nothing to wait
+                // for. A failed upload only warns inside the plugin and still reaches this point.
+                const cleaned = await cleanDist(path.resolve('dist'));
+                const removedMaps = cleaned.removedMaps.length + cleaned.removedCompressedMaps.length;
+                console.log(
+                    color.green(
+                        `cleaned dist: removed ${removedMaps} source map file(s), stripped mapping directives from ${cleaned.strippedDirectives.length} file(s)`
+                    )
+                );
 
                 // on Vercel, generate a redirect index.html so visiting the
                 // deployment URL sends users to the editor with the correct

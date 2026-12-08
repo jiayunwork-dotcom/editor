@@ -1,5 +1,6 @@
-import { captureException } from '@/common/sentry';
-import { SOURCE_MAP_URL } from '@/core/constants';
+import { captureException } from '../../common/sentry';
+
+import { anchorWorkerSourceMap, workerScriptFrame } from './worker-error';
 
 class WorkerClient {
     _transfer: (ArrayBuffer | MessagePort | ImageBitmap)[] = [];
@@ -49,9 +50,19 @@ class WorkerClient {
         const name = this.url.split('/').pop()?.replace(/\.js$/, '') || this.url;
         const err = event.error instanceof Error ? event.error : new Error(event.message || `${name} worker error`);
         console.error(err);
-        captureException(err, `worker/${name}`, {
-            worker: { filename: event.filename, lineno: event.lineno, colno: event.colno }
-        });
+        // the cross-origin worker runs from a blob: copy of this instance's script, so the event
+        // filename is a blob URL that matches no uploaded artifact; re-anchor the exception to the
+        // script URL (origin + query preserved) and the event's original coordinates. Invalid
+        // coordinates or an oversized filename simply omit the added frame.
+        const frame = workerScriptFrame(this.url, event);
+        captureException(
+            err,
+            `worker/${name}`,
+            {
+                worker: { filename: event.filename, lineno: event.lineno, colno: event.colno }
+            },
+            frame ? [frame] : undefined
+        );
         this._fireCallback('error', event.message);
     }
 
@@ -66,10 +77,7 @@ class WorkerClient {
             const base = new URL(this.url, location.href);
 
             // a relative source map would resolve against the blob url, so anchor it to the worker url
-            const src = (await res.text()).replace(
-                SOURCE_MAP_URL,
-                (_, map) => `//# sourceMappingURL=${new URL(map, base).href}`
-            );
+            const src = anchorWorkerSourceMap(await res.text(), base.href);
             const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
             this.worker = new Worker(url);
             URL.revokeObjectURL(url);

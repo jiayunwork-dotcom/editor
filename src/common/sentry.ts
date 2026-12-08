@@ -1,8 +1,8 @@
 import { BrowserClient, defaultStackParser, getDefaultIntegrations, makeFetchTransport, Scope } from '@sentry/browser';
-import type { Breadcrumb } from '@sentry/browser';
+import type { Breadcrumb, StackFrame } from '@sentry/browser';
 import { getIntegrationsToSetup } from '@sentry/core';
 
-import { version } from '../../package.json';
+import packageJson from '../../package.json' with { type: 'json' };
 
 import type { FingerprintedError } from './error';
 import { redactText, sanitize } from './redact';
@@ -10,7 +10,7 @@ import { redactText, sanitize } from './redact';
 const SENTRY_DSN = 'https://58fa45ef9143da0100d89bee06e47707@sentry.sc-prod.net/331';
 
 // must match the release name the build uploads sourcemaps under (see vite.config.mjs)
-const RELEASE = `playcanvas-editor@${version}`;
+const RELEASE = `playcanvas-editor@${packageJson.version}`;
 const BREADCRUMBS_INTEGRATION = 'Breadcrumbs';
 const MAX_BREADCRUMBS = 100;
 
@@ -60,7 +60,12 @@ const scrubBreadcrumb = (b: Breadcrumb): Breadcrumb => {
     return b;
 };
 
-const captureException = (error: Error, source?: string, contexts?: Record<string, Record<string, unknown>>) => {
+const captureException = (
+    error: Error,
+    source?: string,
+    contexts?: Record<string, Record<string, unknown>>,
+    extraFrames?: StackFrame[]
+) => {
     if (!scope) {
         return;
     }
@@ -70,6 +75,18 @@ const captureException = (error: Error, source?: string, contexts?: Record<strin
     }
     for (const [name, data] of Object.entries(contexts || {})) {
         s.setContext(name, data);
+    }
+    if (extraFrames && extraFrames.length > 0) {
+        // Sentry stores the throw site as the final frame; appending the worker script frame
+        // anchors resolution to the published script + original coordinates while leaving every
+        // frame the SDK parsed from the error untouched.
+        s.addEventProcessor((event) => {
+            const stacktrace = event.exception?.values?.[0]?.stacktrace;
+            if (stacktrace) {
+                stacktrace.frames = [...(stacktrace.frames ?? []), ...extraFrames];
+            }
+            return event;
+        });
     }
     s.captureException(error);
 };
