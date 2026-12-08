@@ -1,6 +1,8 @@
 import type { Observer } from '@playcanvas/observer';
 import { Button } from '@playcanvas/pcui';
 
+import { LOCAL_ENGINE_PARAM, LOCAL_FRONTEND_PARAM, serializeQuery } from '@/common/local-frontend';
+import type { QueryEntry } from '@/common/local-frontend';
 import { TooltipHandle } from '@/common/tooltips';
 
 editor.once('load', () => {
@@ -37,22 +39,23 @@ editor.once('load', () => {
             const projectId = config.project?.id;
             let url = `/editor/code/${projectId}`;
 
-            const query = [];
             const params = new URLSearchParams(location.search);
+            const entries: QueryEntry[] = [];
             if (asset) {
-                query.push(`tabs=${asset.get('id')}`);
+                entries.push(['tabs', String(asset.get('id'))]);
             }
             if (params.has('version')) {
-                query.push('version');
+                entries.push(['version', null]);
             }
-            if (params.has('use_local_frontend')) {
-                query.push(`use_local_frontend=${params.get('use_local_frontend')}`);
+            if (params.has(LOCAL_FRONTEND_PARAM)) {
+                entries.push([LOCAL_FRONTEND_PARAM, params.get(LOCAL_FRONTEND_PARAM) ?? '']);
             }
-            if (params.has('use_local_engine')) {
-                query.push(`use_local_engine=${params.get('use_local_engine')}`);
+            if (params.has(LOCAL_ENGINE_PARAM)) {
+                entries.push([LOCAL_ENGINE_PARAM, params.get(LOCAL_ENGINE_PARAM) ?? '']);
             }
+            const query = serializeQuery(entries);
             if (query.length) {
-                url += `?${query.join('&')}`;
+                url += `?${query}`;
             }
 
             const baseName = `codeeditor:${projectId}`;

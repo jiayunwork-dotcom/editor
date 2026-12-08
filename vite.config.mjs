@@ -10,6 +10,7 @@ import * as sass from 'sass-embedded';
 import { defineConfig } from 'vite';
 
 import { cleanDist } from './scripts/clean-dist';
+import { isVercelBuild, vercelEditorRedirectUrl, vercelRedirectHtml } from './scripts/vercel-redirect';
 
 /** @import { BuildOptions } from 'esbuild' */
 /** @import { Plugin } from 'vite' */
@@ -555,23 +556,13 @@ const esbuildBundlePlugin = () => {
                     )
                 );
 
-                // on Vercel, generate a redirect index.html so visiting the
-                // deployment URL sends users to the editor with the correct
-                // use_local_frontend query parameter for this branch.
-                if (process.env.VERCEL) {
-                    const owner = (process.env.VERCEL_GIT_REPO_OWNER || 'playcanvas').toLowerCase();
-                    const branch = process.env.VERCEL_GIT_COMMIT_REF || 'main';
-                    const query = new URLSearchParams({ use_local_frontend: `${owner}:${branch}` });
-                    const redirectUrl = `https://playcanvas.com/editor?${query}`;
-                    const html = [
-                        '<!DOCTYPE html>',
-                        '<html><head>',
-                        `<meta http-equiv="refresh" content="0;url=${redirectUrl}">`,
-                        '</head><body>',
-                        `<script>window.location.replace("${redirectUrl}")</script>`,
-                        `<p>Redirecting to <a href="${redirectUrl}">${redirectUrl}</a>...</p>`,
-                        '</body></html>'
-                    ].join('\n');
+                // On Vercel, generate a redirect index.html so visiting the deployment URL
+                // sends users to the editor. Only preview builds for a real branch carry the
+                // owner:branch use_local_frontend selector; production and incomplete/over-long
+                // env configuration redirect to the plain editor (see scripts/vercel-redirect).
+                if (isVercelBuild(process.env)) {
+                    const redirectUrl = vercelEditorRedirectUrl(process.env);
+                    const html = vercelRedirectHtml(redirectUrl);
                     await fs.promises.writeFile(path.join('dist', 'index.html'), html);
                     console.log(color.green(`created ${color.bold('dist/index.html')}`));
                 }

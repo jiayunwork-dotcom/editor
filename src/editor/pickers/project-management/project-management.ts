@@ -9,7 +9,8 @@ import { config } from '@/editor/config';
 
 import { PROJECTS_TAB, projectTab } from './tabs';
 
-// name this tab so other tabs can switch to it: the projects page, or this project's editor
+// name this tab so other tabs can switch to it: the projects page, or this project's editor.
+// the name includes the preview selector, so production and each preview branch keep distinct tabs
 window.name = config.project.id ? projectTab(config.project.id) : PROJECTS_TAB;
 
 editor.once('load', () => {

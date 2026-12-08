@@ -1,6 +1,7 @@
 import { MenuItem } from '@playcanvas/pcui';
 
 import { backend } from '@/common/backend';
+import { withLocalFrontend } from '@/common/local-frontend';
 
 editor.once('load', () => {
     const menu = editor.call('menu:project');
@@ -33,10 +34,7 @@ editor.once('load', () => {
     menu.append(item);
 
     editor.method('editor:command:openEditor', () => {
-        let url = `/editor/project/${config.project.id}`;
-        if (location.search.includes('use_local_frontend')) {
-            url += `?use_local_frontend=${new URLSearchParams(location.search).get('use_local_frontend')}`;
-        }
+        const url = withLocalFrontend(`/editor/project/${config.project.id}`);
         window.open(url);
     });
 });

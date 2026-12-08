@@ -1,36 +1,20 @@
 import { config } from '@/code-editor/config';
+import { codeEditorAddressUrl } from '@/common/local-frontend';
 
 editor.once('load', () => {
     // Update url with new tab order
     const updateUrl = function () {
         const tabs = editor.call('tabs:list');
-        let str = '';
-        let comma = '';
-        for (let i = 0, len = tabs.length; i < len; i++) {
-            if (tabs[i].asset) {
-                str += comma + tabs[i].id;
-                comma = ',';
-            }
-        }
-
-        let url = `/editor/code/${config.project.id}`;
-
-        const query = [];
-        const params = new URLSearchParams(location.search);
-        if (str) {
-            query.push(`tabs=${str}`);
-        }
+        const tabIds = tabs.filter((tab) => tab.asset).map((tab) => tab.id);
         const focusedTab = editor.call('tabs:focused');
-        if (focusedTab) {
-            query.push(`focused=${focusedTab.id}`);
-        }
-        if (params.has('version')) {
-            query.push('version');
-        }
-        if (params.has('use_local_frontend')) {
-            query.push(`use_local_frontend=${params.get('use_local_frontend')}`);
-        }
-        url += `?${query.join('&')}`;
+
+        // build the address through the shared encoder so a preview selector containing
+        // `+`, `/` or mixed case survives repeated tab updates (a raw `+` reads back as a space)
+        const url = codeEditorAddressUrl({
+            projectId: config.project.id,
+            tabIds,
+            focusedId: focusedTab ? focusedTab.id : null
+        });
 
         window.history.replaceState('', '', url);
     };

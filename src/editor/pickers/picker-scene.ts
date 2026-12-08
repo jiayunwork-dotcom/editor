@@ -3,6 +3,7 @@ import type { Element } from '@playcanvas/pcui';
 import { Button, Container, Label, Menu, TextInput } from '@playcanvas/pcui';
 
 import { backend } from '@/common/backend';
+import { withLocalFrontend } from '@/common/local-frontend';
 import { convertDatetime } from '@/common/utils';
 import { config } from '@/editor/config';
 
@@ -284,11 +285,7 @@ editor.once('load', () => {
         row.on('click', (event) => {
             // on middle click, open the scene in a new tab
             if (event.button === 1) {
-                let url = `/editor/scene/${dropdownScene.id}`;
-                const params = new URLSearchParams(location.search);
-                if (params.has('use_local_frontend')) {
-                    url += `?use_local_frontend=${params.get('use_local_frontend')}`;
-                }
+                const url = withLocalFrontend(`/editor/scene/${dropdownScene.id}`);
                 window.open(url, '_blank');
             }
         });
@@ -385,11 +382,7 @@ editor.once('load', () => {
                 text: 'Open in New Tab',
                 onIsEnabled: () => editor.call('permissions:read'),
                 onSelect: () => {
-                    let url = `/editor/scene/${dropdownScene.id}`;
-                    const params = new URLSearchParams(location.search);
-                    if (params.has('use_local_frontend')) {
-                        url += `?use_local_frontend=${params.get('use_local_frontend')}`;
-                    }
+                    const url = withLocalFrontend(`/editor/scene/${dropdownScene.id}`);
                     window.open(url, '_blank');
                 }
             }

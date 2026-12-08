@@ -1,5 +1,6 @@
 import { Container, Button, BooleanInput, Label, Divider } from '@playcanvas/pcui';
 
+import { encodeQueryValue, LOCAL_ENGINE_PARAM, LOCAL_FRONTEND_PARAM } from '@/common/local-frontend';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 import { profilerParam } from '@/editor/mcp/engine-version';
@@ -102,8 +103,8 @@ editor.once('load', () => {
 
         const params = new URLSearchParams(location.search);
         let version = config.engineVersions.current?.version ?? '';
-        if (params.has('use_local_engine')) {
-            query.push(`use_local_engine=${params.get('use_local_engine')}`);
+        if (params.has(LOCAL_ENGINE_PARAM)) {
+            query.push(`${LOCAL_ENGINE_PARAM}=${encodeQueryValue(params.get(LOCAL_ENGINE_PARAM) ?? '')}`);
         } else if (releaseCandidate && launchOptions.releaseCandidate) {
             version = releaseCandidate;
             query.push(`version=${version}`);
@@ -119,8 +120,8 @@ editor.once('load', () => {
             query.push(`${profilerParam(version)}=true`);
         }
 
-        if (params.has('use_local_frontend')) {
-            query.push(`use_local_frontend=${params.get('use_local_frontend')}`);
+        if (params.has(LOCAL_FRONTEND_PARAM)) {
+            query.push(`${LOCAL_FRONTEND_PARAM}=${encodeQueryValue(params.get(LOCAL_FRONTEND_PARAM) ?? '')}`);
         }
 
         if (query.length) {
